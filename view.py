@@ -365,6 +365,20 @@ class BudgetView(QMainWindow):
         self.sort_combo.addItems(self.sort_options.keys())
         self.sort_combo.activated.connect(self.controller.handle_sort_expenses)
         layout.addWidget(self.sort_combo)
+
+        layout.addWidget(QLabel("Puis par :"))
+        self.secondary_sort_combo = QComboBox()
+        self.secondary_sort_options = {"Aucun tri secondaire": None, **self.sort_options}
+        self.secondary_sort_combo.addItems(self.secondary_sort_options.keys())
+        self.secondary_sort_combo.setToolTip(
+            "Départage les opérations ayant la même valeur du premier tri."
+        )
+        self.secondary_sort_combo.activated.connect(self.controller.handle_sort_expenses)
+        self.sort_combo.currentIndexChanged.connect(
+            lambda: self.secondary_sort_combo.setEnabled(bool(self.get_sort_key()))
+        )
+        self.secondary_sort_combo.setEnabled(bool(self.get_sort_key()))
+        layout.addWidget(self.secondary_sort_combo)
         
         group_box.setLayout(layout)
         return group_box
@@ -742,6 +756,10 @@ Affiche les graphiques financiers.</p>
     def get_sort_key(self) -> str:
         current_text = self.sort_combo.currentText()
         return self.sort_options.get(current_text, "date_desc")
+
+    def get_secondary_sort_key(self):
+        current_text = self.secondary_sort_combo.currentText()
+        return self.secondary_sort_options.get(current_text)
     
     def set_month_actions_enabled(self, enabled: bool):
         """Verrouille les actions tout en laissant la barre de progression active."""

@@ -307,7 +307,10 @@ class BudgetController(QObject):
             self.view.update_status_bar("Tri des dépenses en cours...", duration=0)
             QApplication.processEvents()
             sort_key = self.view.get_sort_key()
-            result = self.model.sort_depenses(sort_key)
+            secondary_sort_key = getattr(
+                self.view, 'get_secondary_sort_key', lambda: None
+            )()
+            result = self.model.sort_depenses(sort_key, secondary_sort_key)
             self._handle_result(result, show_success=False)
         finally:
             self.view.hide_progress_bar()

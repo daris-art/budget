@@ -51,6 +51,7 @@ class BudgetModel(Observable):
         self.mois_actuel: Optional[Mois] = None
         self._depenses: List[Depense] = []
         self._current_sort_key: str = "date_desc"
+        self._current_secondary_sort_key: Optional[str] = None
         self.categories = ["Revenue", "Alimentation", "Logement", "Transport", "Loisirs", "Santé", "Factures", "Shopping", "Épargne", "Tabac", "Autres"]
     
     # --- NOUVELLE MÉTHODE PUBLIQUE ---
@@ -237,35 +238,44 @@ class BudgetModel(Observable):
             ]
 
         
-        # 4. Tri de la liste (filtrée ou non)
+        # 4. Tri de la liste (filtrée ou non). Le tri secondaire est appliqué
+        # en premier : le tri principal reste donc prioritaire et le second
+        # départage uniquement les opérations ex aequo.
         sort_key = self._current_sort_key
+        secondary_sort_key = self._current_secondary_sort_key
         try:
-            if sort_key == "montant_desc":
-                temp_list.sort(key=lambda d: d.montant, reverse=True)
-            elif sort_key == "montant_asc":
-                temp_list.sort(key=lambda d: d.montant)
-            elif sort_key == "date_desc":
-                temp_list.sort(key=lambda d: datetime.strptime(d.date_depense, '%d/%m/%Y'), reverse=True)
-            elif sort_key == "date_asc":
-                temp_list.sort(key=lambda d: datetime.strptime(d.date_depense, '%d/%m/%Y'))
-            elif sort_key == "nom_asc":
-                temp_list.sort(key=lambda d: d.nom.lower())
-            elif sort_key == "nom_desc":
-                temp_list.sort(key=lambda d: d.nom.lower(), reverse=True)
-            elif sort_key == "categorie_asc":
-                temp_list.sort(key=lambda d: d.categorie.lower())
-            elif sort_key == "categorie_desc":
-                temp_list.sort(key=lambda d: d.categorie.lower(), reverse=True)
-            elif sort_key == "effectue_desc":
-                temp_list.sort(key=lambda d: d.effectue, reverse=True)
-            elif sort_key == "effectue_asc":
-                temp_list.sort(key=lambda d: d.effectue)
-            elif sort_key == "est_fixe_desc":
-                temp_list.sort(key=lambda d: d.est_fixe, reverse=True)
-            elif sort_key == "type":
-                temp_list.sort(key=lambda d: (not d.est_credit, d.nom))
-            else: # Tri par défaut
-                temp_list.sort(key=lambda d: datetime.strptime(d.date_depense, '%d/%m/%Y'), reverse=True)
+            for current_sort_key in (secondary_sort_key, sort_key):
+                if not current_sort_key:
+                    continue
+                if current_sort_key == "montant_desc":
+                    temp_list.sort(key=lambda d: d.montant, reverse=True)
+                elif current_sort_key == "montant_asc":
+                    temp_list.sort(key=lambda d: d.montant)
+                elif current_sort_key == "date_desc":
+                    temp_list.sort(key=lambda d: datetime.strptime(d.date_depense, '%d/%m/%Y'), reverse=True)
+                elif current_sort_key == "date_asc":
+                    temp_list.sort(key=lambda d: datetime.strptime(d.date_depense, '%d/%m/%Y'))
+                elif current_sort_key == "nom_asc":
+                    temp_list.sort(key=lambda d: d.nom.lower())
+                elif current_sort_key == "nom_desc":
+                    temp_list.sort(key=lambda d: d.nom.lower(), reverse=True)
+                elif current_sort_key == "categorie_asc":
+                    temp_list.sort(key=lambda d: d.categorie.lower())
+                elif current_sort_key == "categorie_desc":
+                    temp_list.sort(key=lambda d: d.categorie.lower(), reverse=True)
+                elif current_sort_key == "effectue_desc":
+                    temp_list.sort(key=lambda d: d.effectue, reverse=True)
+                elif current_sort_key == "effectue_asc":
+                    temp_list.sort(key=lambda d: d.effectue)
+                elif current_sort_key == "est_fixe_desc":
+                    temp_list.sort(key=lambda d: d.est_fixe, reverse=True)
+                elif current_sort_key == "type":
+                    temp_list.sort(key=lambda d: (not d.est_credit, d.nom))
+                else:
+                    temp_list.sort(
+                        key=lambda d: datetime.strptime(d.date_depense, '%d/%m/%Y'),
+                        reverse=True
+                    )
         except (ValueError, TypeError) as e:
             logger.error(f"Erreur de tri lors du rafraîchissement: {e}")
 
@@ -810,9 +820,10 @@ class BudgetModel(Observable):
     
     # Dans model.py, remplacez la méthode sort_depenses
 
-    def sort_depenses(self, sort_key: str) -> Result:
-        """Met à jour la clé de tri et rafraîchit la liste."""
+    def sort_depenses(self, sort_key: str, secondary_sort_key: Optional[str] = None) -> Result:
+        """Met à jour les clés de tri et rafraîchit la liste."""
         self._current_sort_key = sort_key
+        self._current_secondary_sort_key = secondary_sort_key
         self._refresh_displayed_expenses()
         return Result.success()
             
