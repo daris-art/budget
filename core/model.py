@@ -778,6 +778,15 @@ class BudgetModel(Observable):
 
             self._db_manager.update_depense(original_depense)
 
+            # Toute modification d'une dépense doit déclencher une mise à jour
+            # du récapitulatif, notamment lorsque le statut « Payé » change.
+            self.notify_observers('expense_updated', {
+                'index': index,
+                'summary': self._calculate_summary_for_list(
+                    self._displayed_depenses
+                )
+            })
+
             if original_depense.est_credit != old_est_credit:
                 # On réutilise la notification existante, déjà gérée par la vue et le contrôleur
                 self.notify_observers('expense_type_toggled', {

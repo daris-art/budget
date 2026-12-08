@@ -13,7 +13,10 @@ from PyQt6.QtWidgets import (
     QInputDialog, QFileDialog, QGroupBox, QFrame, QProgressBar, QDialog
 )
 from PyQt6.QtCore import Qt, pyqtSlot, QTimer, QLocale, QEvent, QObject
-from PyQt6.QtGui import QFont, QDoubleValidator, QKeyEvent, QCursor, QShortcut, QKeySequence
+from PyQt6.QtGui import (
+    QFont, QDoubleValidator, QKeyEvent, QCursor, QShortcut, QKeySequence,
+    QColor, QPalette,
+)
 import logging
 from ui.custom_widgets import NoScrollComboBox
 from ui.expense_header import ExpenseHeader
@@ -102,6 +105,7 @@ class BudgetView(QMainWindow):
         self._search_focus_to_restore = None
         self._render_expenses = []
         self._render_index = 0
+        self._current_theme = 'light'
         self._render_timer = QTimer(self)
         self._render_timer.setInterval(10)
         self._render_timer.timeout.connect(self._render_expense_batch)
@@ -479,7 +483,7 @@ class BudgetView(QMainWindow):
         nom_input.setCursorPosition(0)
         nom_input.setStyleSheet("font-size: 14px;")
         
-        montant_text = "0" if depense.montant == 0.0 else str(depense.montant)
+        montant_text = f"{float(depense.montant):.2f}"
         montant_input = QLineEdit(montant_text)
         montant_input.setAlignment(Qt.AlignmentFlag.AlignRight)
         montant_input.setValidator(self.amount_validator)
@@ -505,6 +509,7 @@ class BudgetView(QMainWindow):
         cat_combo.addItems(self.controller.model.categories)
         cat_combo.setCurrentText(depense.categorie)
         cat_combo.setStyleSheet("font-size: 14px;")
+        cat_combo.set_dark_popup(self._current_theme == 'dark')
 
         # Style commun pour agrandir l'indicateur des cases à cocher
         checkbox_style = """
@@ -561,14 +566,21 @@ class BudgetView(QMainWindow):
         # CONNEXIONS OPTIMISÉES:
         # Sauvegarde uniquement à la fin de l'édition / lorsqu'un choix est validé.
         nom_input.editingFinished.connect(lambda d_id=depense.id: self._dispatch_expense_action(d_id, self.controller.handle_update_expense))
+        montant_input.editingFinished.connect(
+            lambda widget=montant_input: self._format_amount_input(widget)
+        )
         montant_input.editingFinished.connect(lambda d_id=depense.id: self._dispatch_expense_action(d_id, self.controller.handle_update_expense))
         date_input.editingFinished.connect(lambda d_id=depense.id: self._dispatch_expense_action(d_id, self.controller.handle_update_expense))
         # Ne pas sauvegarder à chaque changement de sélection pendant le scroll de la liste.
         cat_combo.activated.connect(lambda _, d_id=depense.id: self._dispatch_expense_action(d_id, self.controller.handle_update_expense))
         
-        # MODIFICATION: Les checkboxes ne déclenchent QUE la sauvegarde
-        # La mise à jour live sera gérée par handle_update_expense
-        effectue_check.stateChanged.connect(lambda _, d_id=depense.id: self._dispatch_expense_action(d_id, self.controller.handle_update_expense))
+        # Le clic sur « Payé » déclenche explicitement la sauvegarde puis le
+        # recalcul immédiat du récapitulatif dans le contrôleur.
+        effectue_check.clicked.connect(
+            lambda _, d_id=depense.id: self._dispatch_expense_action(
+                d_id, self.controller.handle_update_expense
+            )
+        )
         emprunte_check.stateChanged.connect(lambda _, d_id=depense.id: self._dispatch_expense_action(d_id, self.controller.handle_update_expense))
         fixe_check.stateChanged.connect(lambda _, d_id=depense.id: self._dispatch_expense_action(d_id, self.controller.handle_update_expense))
         
@@ -583,6 +595,19 @@ class BudgetView(QMainWindow):
         self.expenses_layout.addWidget(row_widget)
         self.expense_rows.append(row_widget)
         self.expense_header.watch(row_widget)
+
+    @staticmethod
+    def _format_amount_input(amount_input: QLineEdit):
+        """Affiche une saisie monétaire avec exactement deux décimales."""
+        text = amount_input.text().strip().replace(',', '.')
+        if not text:
+            amount_input.setText("0.00")
+            return
+        try:
+            amount_input.setText(f"{float(text):.2f}")
+        except ValueError:
+            # La validation métier affichera l'erreur si la saisie est invalide.
+            return
 
     def _dispatch_expense_action(self, depense_id: int, action):
         """Résout l'index actuel depuis l'identifiant stable de l'opération.
@@ -1162,6 +1187,7 @@ Affiche les graphiques financiers.</p>
 
     def apply_theme(self, theme: str):
         if not hasattr(self, 'btn_toggle_theme'): return
+        self._current_theme = theme
         self.btn_toggle_theme.setText("☀️" if theme == 'dark' else "🌙")
         custom_styles = ""
         if theme == 'dark':
@@ -1174,6 +1200,13 @@ Affiche les graphiques financiers.</p>
                 QLabel[cssClass="summaryValueNegative"] { color: #F87171; }
                 QLabel[cssClass="summaryValuePositive"] { color: #4ADE80; }
                 QLabel[cssClass="summaryValueWarning"] { color: #FBBF24; } /* Jaune/Orange */
+                QComboBox QAbstractItemView {
+                    background-color: #2B2B2B;
+                    color: #F0F0F0;
+                    border: 1px solid #555555;
+                    selection-background-color: #3D6EA8;
+                    selection-color: #FFFFFF;
+                }
             """
         else: # Thème clair
             custom_styles = """
@@ -1192,6 +1225,36 @@ Affiche les graphiques financiers.</p>
         app = QApplication.instance()
         if app:
             app.setStyleSheet(final_stylesheet)
+
+        # Le popup des QComboBox est une vue Qt séparée et peut ignorer le
+        # stylesheet de l'application. Appliquer aussi sa palette directement
+        # garantit une liste lisible lorsqu'elle est ouverte en thème sombre.
+        for combo in self.findChildren(QComboBox):
+            if isinstance(combo, NoScrollComboBox):
+                combo.set_dark_popup(theme == 'dark')
+            popup = combo.view()
+            palette = popup.palette()
+            if theme == 'dark':
+                background = QColor('#2B2B2B')
+                foreground = QColor('#F0F0F0')
+                highlight = QColor('#3D6EA8')
+                highlighted = QColor('#FFFFFF')
+            else:
+                background = QColor('#FFFFFF')
+                foreground = QColor('#202020')
+                highlight = QColor('#3D6EA8')
+                highlighted = QColor('#FFFFFF')
+
+            palette.setColor(QPalette.ColorRole.Base, background)
+            palette.setColor(QPalette.ColorRole.AlternateBase, background)
+            palette.setColor(QPalette.ColorRole.Text, foreground)
+            palette.setColor(QPalette.ColorRole.Highlight, highlight)
+            palette.setColor(QPalette.ColorRole.HighlightedText, highlighted)
+            popup.setPalette(palette)
+            viewport = popup.viewport()
+            viewport.setPalette(palette)
+            viewport.setAutoFillBackground(True)
+            popup.setAutoFillBackground(True)
         
     def update_mois_list(self, mois_list: List[str], selected_mois: str):
         self.mois_selector_combo.blockSignals(True)

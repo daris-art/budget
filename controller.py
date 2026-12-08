@@ -270,8 +270,6 @@ class BudgetController(QObject):
                 result = self.model.update_expense(index, **data)
                 self._handle_result(result, show_success=False)
 
-                # MODIFICATION: Déclenche une mise à jour live différée au lieu d'immédiate
-                self._schedule_live_update()
         except Exception as e:
             logger.error(f"Erreur critique lors de la mise à jour de la dépense {index}: {e}")
             self.view.show_error_message(f"Impossible de sauvegarder la dépense : {e}")
@@ -521,6 +519,11 @@ class BudgetController(QObject):
             # Transmet aussi la catégorie pour garder la ligne synchronisée avec le modèle.
             self.view.update_expense_row_display(data['index'], data)
 
+        elif event_type == 'expense_updated':
+            # Le modèle vient de sauvegarder une dépense : le résumé fourni
+            # contient déjà le nouvel état de la checkbox « Payé ».
+            self.view.update_summary_display(data['summary'])
+
         elif event_type == 'theme_changed':
             self.view.apply_theme(data)
             
@@ -641,7 +644,12 @@ class BudgetController(QObject):
 
     def _refresh_summary_view(self):
         """Ne met à jour que le récapitulatif."""
-        summary_data = self.model.get_summary_data()
+        # La liste affichée est la source de vérité du récapitulatif : elle
+        # respecte les filtres/tri actifs et ses objets sont mis à jour par
+        # ``update_expense`` avant l'arrivée ici.
+        summary_data = self.model._calculate_summary_for_list(
+            self.model._displayed_depenses
+        )
         self.view.update_summary_display(summary_data)
 
     def _refresh_mois_list(self, select_first=False):

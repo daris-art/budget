@@ -10,6 +10,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ.setdefault('QT_QPA_PLATFORMTHEME', '')
 
 from PyQt6.QtCore import QTimer
+from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtWidgets import QApplication, QPushButton
 from PyQt6.QtGui import QShortcut
 from core.database import DatabaseManager
@@ -100,6 +101,28 @@ class ExpenseRowActionTests(unittest.TestCase):
         self.assertEqual(deps[self.ids[2]].nom, 'C')
         self.assertEqual(deps[self.ids[2]].montant, 10)
         self.view.show_error_message.assert_not_called()
+
+    def test_category_popup_viewport_uses_theme_colors(self):
+        self.view.apply_theme('dark')
+        self.view.add_expense_widget(
+            Depense(nom='Créée après le thème', montant=1),
+            len(self.view.expense_rows),
+        )
+        viewport = self.widget(len(self.view.expense_rows) - 1, 5).view().viewport()
+        self.assertEqual(
+            viewport.palette().color(QPalette.ColorRole.Base),
+            QColor('#2B2B2B'),
+        )
+        self.assertIn('background-color: #2B2B2B', viewport.styleSheet())
+        self.assertTrue(viewport.autoFillBackground())
+
+        self.view.apply_theme('light')
+        viewport = self.widget(len(self.view.expense_rows) - 1, 5).view().viewport()
+        self.assertEqual(
+            viewport.palette().color(QPalette.ColorRole.Base),
+            QColor('#FFFFFF'),
+        )
+        self.assertIn('background-color: #FFFFFF', viewport.styleSheet())
 
     def test_toggle_and_delete_after_multiple_deletions(self):
         self.controller.handle_remove_expenses_by_ids(self.ids[:2])
