@@ -50,6 +50,8 @@ class ImportCategoryClassifier:
             "netflix", "spotify", "cinema", "restaurant", "bar", "festival", "loisir",
             "sortie", "theatre", "theater", "cafe"
         ],
+        "Paiement carte": ["paiement carte", "paiement par carte", "carte bancaire"],
+        "Retrait": ["retrait", "dab", "distributeur automatique", "atm"],
         "Autres": []
     }
 
@@ -73,6 +75,8 @@ class ImportCategoryClassifier:
         best_score = 0
 
         for category, keywords in cls.KEYWORDS_BY_CATEGORY.items():
+            if category == "Paiement carte" and "cb" in normalized.split():
+                return category
             if not keywords:
                 continue
             score = 0
@@ -80,6 +84,8 @@ class ImportCategoryClassifier:
                 normalized_keyword = cls.normalize_label(keyword)
                 if normalized_keyword in normalized:
                     score += 2
+            if category == "Paiement carte" and score:
+                return category
             if score > best_score:
                 best_score = score
                 best_category = category
@@ -92,7 +98,7 @@ class FixedExpenseClassifier:
     
     FIXED_EXPENSE_KEYWORDS = [
         # Loyer et habitation
-        "loyer", "copropriete", "syndic", "charges courantes",
+        "loyer", "copropriete", "syndic", "charges courantes", "C1008-ALSACE",
         # Services publics
         "edf", "electricite", "gaz", "eau", "engie", "energie", "chauffage",
         # Assurances

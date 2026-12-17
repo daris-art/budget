@@ -52,7 +52,7 @@ class BudgetModel(Observable):
         self._depenses: List[Depense] = []
         self._current_sort_key: str = "date_desc"
         self._current_secondary_sort_key: Optional[str] = None
-        self.categories = ["Revenue", "Alimentation", "Logement", "Transport", "Loisirs", "Santé", "Factures", "Shopping", "Épargne", "Tabac", "Autres"]
+        self.categories = ["Revenue", "Alimentation", "Logement", "Transport", "Loisirs", "Santé", "Factures", "Shopping", "Épargne", "Tabac", "Retrait", "Paiement carte", "Autres"]
     
     # --- NOUVELLE MÉTHODE PUBLIQUE ---
     

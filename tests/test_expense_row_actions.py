@@ -102,6 +102,24 @@ class ExpenseRowActionTests(unittest.TestCase):
         self.assertEqual(deps[self.ids[2]].montant, 10)
         self.view.show_error_message.assert_not_called()
 
+    def test_withdrawal_category_can_be_selected_and_saved(self):
+        category = self.widget(0, 5)
+        self.assertIn('Retrait', [category.itemText(i) for i in range(category.count())])
+
+        category.setCurrentText('Retrait')
+        category.activated.emit(category.currentIndex())
+
+        self.assertEqual(self.stored()[self.ids[0]].categorie, 'Retrait')
+
+    def test_card_payment_category_can_be_selected_and_saved(self):
+        category = self.widget(0, 5)
+        self.assertIn('Paiement carte', [category.itemText(i) for i in range(category.count())])
+
+        category.setCurrentText('Paiement carte')
+        category.activated.emit(category.currentIndex())
+
+        self.assertEqual(self.stored()[self.ids[0]].categorie, 'Paiement carte')
+
     def test_category_popup_viewport_uses_theme_colors(self):
         self.view.apply_theme('dark')
         self.view.add_expense_widget(
